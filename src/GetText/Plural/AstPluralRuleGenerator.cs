@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Globalization;
-using System.Text.RegularExpressions;
 
 using GetText.Plural.Ast;
 
@@ -11,10 +10,7 @@ namespace GetText.Plural
     /// </summary>
     public class AstPluralRuleGenerator : DefaultPluralRuleGenerator, IPluralRuleTextParser
     {
-        private static readonly Regex NPluralsRegex = new Regex(@"(nplurals=(?<nplurals>\d+))", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
-        private static readonly Regex PluralRegex = new Regex(@"(plural=(?<plural>[^;\n]+))", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
+        private static readonly char[] FieldSeparators = { ';', '\r', '\n' };
 
         /// <summary>
         /// Gets a plural rule text.
@@ -107,31 +103,51 @@ namespace GetText.Plural
         }
 
         /// <summary>
-        /// Parses value of the 'nplurals' parameter from the plural rule text.
+        /// Parses the positive integer value of the 'nplurals' assignment from the plural rule text.
         /// </summary>
         /// <param name="input"></param>
         /// <returns></returns>
         public static int ParseNumPlurals(string input)
         {
-            Match match = NPluralsRegex.Match(input);
-            if (!match.Success)
-                throw new FormatException("Failed to parse 'nplurals' parameter from the plural rule text: invalid format");
+            string value = GetAssignmentValue(input, "nplurals");
+            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int numPlurals) || numPlurals <= 0)
+                throw new FormatException("The 'nplurals' parameter must be a positive integer.");
 
-            return int.Parse(match.Groups["nplurals"].Value, CultureInfo.InvariantCulture);
+            return numPlurals;
         }
 
         /// <summary>
-        /// Parses value of the 'plural' parameter from the plural rule text.
+        /// Extracts the non-empty 'plural' assignment from the plural rule text, without parsing the expression.
         /// </summary>
         /// <param name="input"></param>
         /// <returns></returns>
         public static string ParsePluralFormulaText(string input)
         {
-            Match match = PluralRegex.Match(input);
-            if (!match.Success)
-                throw new FormatException("Failed to parse 'plural' parameter from the plural rule text: invalid format");
+            return GetAssignmentValue(input, "plural");
+        }
 
-            return match.Groups["plural"].Value;
+        private static string GetAssignmentValue(string input, string name)
+        {
+            if (input == null)
+                throw new ArgumentNullException(nameof(input));
+
+            string value = null;
+            foreach (string field in input.Split(FieldSeparators))
+            {
+                int equals = field.IndexOf('=');
+                if (equals < 0 || !string.Equals(field.Substring(0, equals).Trim(), name, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (value != null)
+                    throw new FormatException($"Duplicate '{name}' parameter in the plural rule text.");
+
+                value = field.Substring(equals + 1).Trim();
+            }
+
+            if (string.IsNullOrEmpty(value) || value.IndexOf('\0') >= 0)
+                throw new FormatException($"Failed to parse '{name}' parameter from the plural rule text: invalid format.");
+
+            return value;
         }
     }
 }
