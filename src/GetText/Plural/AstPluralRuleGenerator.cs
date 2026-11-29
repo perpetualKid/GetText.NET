@@ -72,6 +72,21 @@ namespace GetText.Plural
             PluralRuleText = pluralRuleText;
         }
 
+        internal IPluralRule CreateRuleForHeader(CultureInfo cultureInfo, string pluralForms)
+        {
+            // Keep the configured rule and honor overrides of CreateRule, including the compiler.
+            string configuredRule = PluralRuleText;
+            try
+            {
+                PluralRuleText = pluralForms;
+                return CreateRule(cultureInfo);
+            }
+            finally
+            {
+                PluralRuleText = configuredRule;
+            }
+        }
+
         /// <summary>
         /// Creates a plural rule for given culture.
         /// </summary>

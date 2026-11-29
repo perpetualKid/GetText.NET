@@ -2,6 +2,9 @@
 using System.IO;
 using Xunit;
 using GetText.Loaders;
+using GetText.Plural;
+using GetText.Plural.Ast;
+using System;
 using System.Collections.Generic;
 
 namespace GetText.Tests.Loaders
@@ -13,6 +16,55 @@ namespace GetText.Tests.Loaders
 		public MoAstPluralLoaderTest()
 		{
 			this.localesDir = Path.Combine(Directory.GetCurrentDirectory(), Path.Combine("TestResources", "locales"));
+		}
+
+		[Theory]
+		[InlineData(null, 2, 1)]
+		[InlineData("nplurals=4; plural=3;", 4, 3)]
+		public void HeaderRuleDoesNotReplaceConfiguredRuleForNextLoad(string configured, int expectedCount, int expectedIndex)
+		{
+			var loader = new ParsedMoLoader(new AstPluralRuleGenerator(configured));
+			var culture = new CultureInfo("en-US");
+			var first = new Catalog(culture);
+			var file = new MoFile(new Version(0, 0));
+			file.Headers.Add("Plural-Forms", "nplurals=3; plural=2;");
+			loader.LoadParsed(file, first);
+			Assert.Equal(2, first.PluralRule.Evaluate(2));
+
+			var second = new Catalog(culture);
+			loader.LoadParsed(new MoFile(new Version(0, 0)), second);
+			Assert.Equal(expectedCount, second.PluralRule.NumPlurals);
+			Assert.Equal(expectedIndex, second.PluralRule.Evaluate(2));
+		}
+
+		[Fact]
+		public void InvalidRuleLeavesCatalogAndConfiguredRuleUnchanged()
+		{
+			var generator = new AstPluralRuleGenerator("nplurals=3; plural=2;");
+			var loader = new ParsedMoLoader(generator);
+			var culture = new CultureInfo("en-US");
+			var formatProvider = new CultureInfo("de-DE");
+			var catalog = new Catalog(culture) { FormatProvider = formatProvider };
+			var originalRule = catalog.PluralRule;
+			catalog.Translations.Add("existing", new[] { "original" });
+			var file = new MoFile(new Version(0, 0));
+			file.Headers.Add("Language", "fr-FR");
+			file.Headers.Add("Plural-Forms", "nplurals=2; plural=(n;");
+			file.Translations.Add("new", new[] { "translated" });
+
+			Assert.Throws<ParserException>(() => loader.LoadParsed(file, catalog));
+			Assert.Same(culture, catalog.CultureInfo);
+			Assert.Same(formatProvider, catalog.FormatProvider);
+			Assert.Same(originalRule, catalog.PluralRule);
+			Assert.Equal("existing", Assert.Single(catalog.Translations).Key);
+			Assert.Equal(2, generator.CreateRule(culture).Evaluate(2));
+		}
+
+		private sealed class ParsedMoLoader : MoLoader
+		{
+			public ParsedMoLoader(IPluralRuleGenerator generator) : base("unused.mo", generator) { }
+
+			public void LoadParsed(MoFile file, Catalog catalog) => Load(file, catalog);
 		}
 
 		public static IEnumerable<object[]> GetTestAstPluralRuleGeneratorData()

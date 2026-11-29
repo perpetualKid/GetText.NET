@@ -258,8 +258,9 @@ namespace GetText.Loaders
         }
 
         /// <summary>
-        /// Loads translations to the specified catalog using specified MO file parser.
+        /// Loads translations to the specified catalog after resolving the file's culture and plural rule.
         /// </summary>
+        /// <remarks>If rule creation fails, the catalog is not updated.</remarks>
         /// <param name="parsedMoFile"></param>
         /// <param name="catalog"></param>
         protected virtual void Load(MoFile parsedMoFile, Catalog catalog)
@@ -268,6 +269,26 @@ namespace GetText.Loaders
                 throw new ArgumentNullException(nameof(parsedMoFile));
             if (catalog == null)
                 throw new ArgumentNullException(nameof(catalog));
+
+            CultureInfo cultureInfo = catalog.CultureInfo;
+            if (parsedMoFile.Headers.TryGetValue("Language", out string language))
+            {
+                try
+                {
+                    CultureInfo fileCulture = new CultureInfo(language);
+                    if (!fileCulture.Equals(cultureInfo))
+                        cultureInfo = fileCulture;
+                }
+                catch (CultureNotFoundException)
+                {
+#if DEBUG
+                    Trace.WriteLine($"Could not create CultureInfo from language code {language}.", "GetText");
+#endif
+                }
+            }
+
+            IPluralRule pluralRule = CreatePluralRule(parsedMoFile, cultureInfo)
+                ?? throw new InvalidOperationException("The plural rule generator returned no rule.");
 
             foreach (KeyValuePair<string, string[]> translation in parsedMoFile.Translations)
             {
@@ -283,31 +304,28 @@ namespace GetText.Loaders
                 }
             }
 
-            if (parsedMoFile.Headers.TryGetValue("Plural-Forms", out string pluralForms) && (PluralRuleGenerator is IPluralRuleTextParser generator))
+            if (!ReferenceEquals(cultureInfo, catalog.CultureInfo))
             {
-                generator.SetPluralRuleText(pluralForms);
+#if DEBUG
+                Trace.WriteLine($"Updating catalog's CultureInfo from {catalog.CultureInfo.Name} to {cultureInfo.Name} from file.", "GetText");
+#endif
+                catalog.UpdateCultureInfo(cultureInfo);
             }
-            if (parsedMoFile.Headers.TryGetValue("Language", out string language))
+            catalog.PluralRule = pluralRule;
+        }
+
+        private IPluralRule CreatePluralRule(MoFile parsedMoFile, CultureInfo cultureInfo)
+        {
+            if (parsedMoFile.Headers.TryGetValue("Plural-Forms", out string pluralForms))
             {
-                try
-                {
-                    CultureInfo cultureInfo = new CultureInfo(language);
-                    if (!cultureInfo.Equals(catalog.CultureInfo))
-                    {
-#if DEBUG
-                        Trace.WriteLine($"Updating catalog's CultureInfo from {catalog.CultureInfo.Name} to {language} from file.", "GetText");
-#endif
-                        catalog.UpdateCultureInfo(cultureInfo);
-                    }
-                }
-                catch (CultureNotFoundException) 
-                {
-#if DEBUG
-                    Trace.WriteLine($"Could not create CultureInfo from language code {language}.", "GetText");
-#endif
-                }
+                if (PluralRuleGenerator is AstPluralRuleGenerator astGenerator)
+                    return astGenerator.CreateRuleForHeader(cultureInfo, pluralForms);
+
+                if (PluralRuleGenerator is IPluralRuleTextParser generator)
+                    generator.SetPluralRuleText(pluralForms);
             }
-            catalog.PluralRule = PluralRuleGenerator.CreateRule(catalog.CultureInfo);
+
+            return PluralRuleGenerator.CreateRule(cultureInfo);
         }
 
         /// <summary>
