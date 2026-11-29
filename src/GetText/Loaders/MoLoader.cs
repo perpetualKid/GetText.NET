@@ -269,6 +269,33 @@ namespace GetText.Loaders
             if (catalog == null)
                 throw new ArgumentNullException(nameof(catalog));
 
+            if (parsedMoFile.Headers.TryGetValue("Plural-Forms", out string pluralForms) && (PluralRuleGenerator is IPluralRuleTextParser generator))
+            {
+                generator.SetPluralRuleText(pluralForms);
+            }
+
+            CultureInfo cultureInfo = catalog.CultureInfo;
+            if (parsedMoFile.Headers.TryGetValue("Language", out string language))
+            {
+                try
+                {
+                    CultureInfo fileCultureInfo = new CultureInfo(language);
+                    if (!fileCultureInfo.Equals(catalog.CultureInfo))
+                    {
+                        cultureInfo = fileCultureInfo;
+                    }
+                }
+                catch (CultureNotFoundException)
+                {
+#if DEBUG
+                    Trace.WriteLine($"Could not create CultureInfo from language code {language}.", "GetText");
+#endif
+                }
+            }
+
+            // Create the rule before changing the catalog, so an invalid rule leaves the catalog as it was.
+            IPluralRule pluralRule = PluralRuleGenerator.CreateRule(cultureInfo);
+
             foreach (KeyValuePair<string, string[]> translation in parsedMoFile.Translations)
             {
                 if (!catalog.Translations.ContainsKey(translation.Key))
@@ -283,31 +310,14 @@ namespace GetText.Loaders
                 }
             }
 
-            if (parsedMoFile.Headers.TryGetValue("Plural-Forms", out string pluralForms) && (PluralRuleGenerator is IPluralRuleTextParser generator))
+            if (cultureInfo != catalog.CultureInfo)
             {
-                generator.SetPluralRuleText(pluralForms);
-            }
-            if (parsedMoFile.Headers.TryGetValue("Language", out string language))
-            {
-                try
-                {
-                    CultureInfo cultureInfo = new CultureInfo(language);
-                    if (!cultureInfo.Equals(catalog.CultureInfo))
-                    {
 #if DEBUG
-                        Trace.WriteLine($"Updating catalog's CultureInfo from {catalog.CultureInfo.Name} to {language} from file.", "GetText");
+                Trace.WriteLine($"Updating catalog's CultureInfo from {catalog.CultureInfo.Name} to {language} from file.", "GetText");
 #endif
-                        catalog.UpdateCultureInfo(cultureInfo);
-                    }
-                }
-                catch (CultureNotFoundException) 
-                {
-#if DEBUG
-                    Trace.WriteLine($"Could not create CultureInfo from language code {language}.", "GetText");
-#endif
-                }
+                catalog.UpdateCultureInfo(cultureInfo);
             }
-            catalog.PluralRule = PluralRuleGenerator.CreateRule(catalog.CultureInfo);
+            catalog.PluralRule = pluralRule;
         }
 
         /// <summary>
