@@ -1,4 +1,6 @@
-﻿using System.Globalization;
+﻿using System;
+using System.Globalization;
+using GetText.Plural;
 using Xunit;
 
 namespace GetText.Tests
@@ -81,6 +83,30 @@ namespace GetText.Tests
 		#endregion
 
 		#region GetPluralString
+
+		[Theory]
+		[InlineData(1, "item")]
+		[InlineData(2, "items")]
+		public void MissingPluralTranslationDoesNotEvaluateCatalogRule(long count, string expected)
+		{
+			var catalog = new Catalog(new CultureInfo("en-US"))
+			{
+				PluralRule = new PluralRule(2, _ => throw new InvalidOperationException())
+			};
+			catalog.Translations.Add("empty", Array.Empty<string>());
+
+			Assert.Equal(expected, catalog.GetPluralStringDefault("missing", "item", "items", count));
+			Assert.Equal(expected, catalog.GetPluralStringDefault("empty", "item", "items", count));
+		}
+
+		[Fact]
+		public void ExistingPluralTranslationStillRejectsInvalidIndex()
+		{
+			var catalog = new Catalog(new CultureInfo("en-US")) { PluralRule = new PluralRule(2, _ => 2) };
+			catalog.Translations.Add("item", new[] { "translated item", "translated items" });
+
+			Assert.Throws<IndexOutOfRangeException>(() => catalog.GetPluralStringDefault("item", "item", "items", 2));
+		}
 
 		[Fact]
 		public void TestGetPluralString()

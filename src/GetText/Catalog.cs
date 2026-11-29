@@ -373,6 +373,7 @@ namespace GetText
         /// Returns translated plural string for given <paramref name="messageId"/> or 
         /// <paramref name="defaultMessage"/> or <paramref name="defaultPluralMessage"/> on fail.
         /// </summary>
+        /// <remarks>The catalog's plural rule is not evaluated when there are no translated forms for the message.</remarks>
         /// <param name="messageId">Message ID</param>
         /// <param name="defaultMessage">Default message singular form</param>
         /// <param name="defaultPluralMessage">Default message plural form</param>
@@ -381,21 +382,21 @@ namespace GetText
         public virtual string GetPluralStringDefault(string messageId, string defaultMessage, string defaultPluralMessage, long n)
         {
             string[] translations = TryGetTranslations(messageId);
-            int pluralIndex = PluralRule.Evaluate(n);
-            if (pluralIndex < 0 || pluralIndex >= PluralRule.NumPlurals)
+            if (translations != null && translations.Length > 0)
             {
-                throw new IndexOutOfRangeException($"Calculated plural form index ({pluralIndex}) is out of allowed range (0~{PluralRule.NumPlurals - 1}).");
-            }
+                int pluralIndex = PluralRule.Evaluate(n);
+                if (pluralIndex < 0 || pluralIndex >= PluralRule.NumPlurals)
+                {
+                    throw new IndexOutOfRangeException($"Calculated plural form index ({pluralIndex}) is out of allowed range (0~{PluralRule.NumPlurals - 1}).");
+                }
 
-            if (translations == null || translations.Length <= pluralIndex)
-            {
+                if (pluralIndex < translations.Length)
+                    return translations[pluralIndex];
+            }
 #if DEBUG
-                Trace.WriteLine($"Translation not found (plural) for message id \"{messageId}\".", "GetText");
+            Trace.WriteLine($"Translation not found (plural) for message id \"{messageId}\".", "GetText");
 #endif
-                return (n == 1) ? defaultMessage : defaultPluralMessage;
-            }
-
-            return translations[pluralIndex];
+            return (n == 1) ? defaultMessage : defaultPluralMessage;
         }
 
         /// <summary>
