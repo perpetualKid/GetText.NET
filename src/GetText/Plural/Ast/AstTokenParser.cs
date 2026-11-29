@@ -156,7 +156,13 @@ namespace GetText.Plural.Ast
             position = 0;
             currentToken = GetNextToken();
 
-            return ParseNextExpression();
+            Token root = ParseNextExpression();
+            if (currentToken.Type != TokenType.EOF)
+            {
+                throw new ParserException($"Unexpected token \"{currentToken.Type}\" after the end of the expression.");
+            }
+
+            return root;
         }
 
         private Token ParseNextExpression(int rightBindingPower = 0)

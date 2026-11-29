@@ -119,5 +119,17 @@ namespace GetText.Tests.Plural.Ast
 				}
 			}
 		}
+
+		[Theory]
+		[InlineData("n 1")]
+		[InlineData("n != 1)")]
+		[InlineData("n%10==1 n%100!=11")]
+		[InlineData("(n==1 ? 0 : 1) 2")]
+		[InlineData("1 : 2")]
+		public void ParseRejectsTrailingTokensTest(string input)
+		{
+			var parser = new AstTokenParser();
+			Assert.Throws<ParserException>(() => parser.Parse(input));
+		}
 	}
 }
