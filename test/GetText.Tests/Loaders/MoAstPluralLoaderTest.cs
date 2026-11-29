@@ -6,6 +6,7 @@ using GetText.Plural;
 using GetText.Plural.Ast;
 using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace GetText.Tests.Loaders
 {
@@ -99,6 +100,63 @@ namespace GetText.Tests.Loaders
 					Assert.Equal((string)mapping[1], t.GetPluralString("{0} minute", "{0} minutes", (int)mapping[0], (int)mapping[0]));
 				}
 			}
+		}
+
+		[Fact]
+		public void InvalidPluralRuleLeavesCatalogUnchangedTest()
+		{
+			var catalog = new Catalog(new MoAstPluralLoader(CreateMoStream("Plural-Forms: nplurals=2; plural=n != 1;", "first", "First")), new CultureInfo("en-US"));
+			var rule = catalog.PluralRule;
+
+			Assert.Throws<ParserException>(() => catalog.Load(new MoAstPluralLoader(CreateMoStream("Language: de\nPlural-Forms: nplurals=2; plural=n 1;", "second", "Second"))));
+
+			Assert.False(catalog.Translations.ContainsKey("second"));
+			Assert.Same(rule, catalog.PluralRule);
+			Assert.Equal("en-US", catalog.CultureInfo.Name);
+
+			catalog.Load(new MoAstPluralLoader(CreateMoStream("Language: de\nPlural-Forms: nplurals=2; plural=n != 1;", "second", "Second")));
+
+			Assert.Equal("Second", catalog.GetString("second"));
+			Assert.NotSame(rule, catalog.PluralRule);
+			Assert.Equal("de", catalog.CultureInfo.Name);
+		}
+
+		private static MemoryStream CreateMoStream(string headers, string original, string translation)
+		{
+			var strings = new[] { new[] { "", headers }, new[] { original, translation } };
+			var stream = new MemoryStream();
+			using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+			{
+				int stringsOffset = 28 + strings.Length * 16;
+				writer.Write(0x950412de);
+				writer.Write(0);
+				writer.Write(strings.Length);
+				writer.Write(28);
+				writer.Write(28 + strings.Length * 8);
+				writer.Write(0);
+				writer.Write(stringsOffset);
+
+				var data = new MemoryStream();
+				var offsets = new List<int[]>();
+				for (int column = 0; column < 2; column++)
+				{
+					foreach (string[] pair in strings)
+					{
+						byte[] bytes = Encoding.UTF8.GetBytes(pair[column]);
+						offsets.Add(new[] { bytes.Length, stringsOffset + (int)data.Length });
+						data.Write(bytes, 0, bytes.Length);
+						data.WriteByte(0);
+					}
+				}
+				foreach (int[] entry in offsets)
+				{
+					writer.Write(entry[0]);
+					writer.Write(entry[1]);
+				}
+				writer.Write(data.ToArray());
+			}
+			stream.Position = 0;
+			return stream;
 		}
 	}
 }
