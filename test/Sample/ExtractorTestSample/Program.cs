@@ -40,6 +40,16 @@ namespace ExtractorTestSample
         {
             return lineNumber;
         }
+
+        internal static void ConstantAlignments(Catalog catalog)
+        {
+            const short width = 8;
+            catalog.GetString($"Constant alignment hex: {123,0xA}");
+            catalog.GetString($"Constant alignment expression: {123, -(width + 2):N2}");
+            catalog.GetString($"Constant alignment other file: {123,AlignmentWidths.Standard}");
+            catalog.GetString($"Constant alignment zero: {123,width - 8:N2}");
+            catalog.GetString($"Constant alignment conversion: {123,width}");
+        }
     }
 
     static class StringExtension

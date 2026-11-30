@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -99,6 +100,29 @@ namespace GetText.Extractor.Tests.Engine
 
         [TestMethod]
         public void Issue44Test() => TestValidity(35, "{0}login {1} {2} - Logs in using your username and password.");
+
+        [TestMethod]
+        public void ConstantAlignmentMatchesRuntimeFormat()
+        {
+            var runtimeCatalog = new FormatRecordingCatalog();
+            ExtractorTestSample.Program.ConstantAlignments(runtimeCatalog);
+
+            string[] extractedIds = catalog.entries.Values.Select(entry => entry.MessageId)
+                .Where(id => id.StartsWith("Constant alignment ", StringComparison.Ordinal)).ToArray();
+
+            CollectionAssert.AreEquivalent(runtimeCatalog.Formats, extractedIds);
+        }
+
+        private sealed class FormatRecordingCatalog : Catalog
+        {
+            public List<string> Formats { get; } = new List<string>();
+
+            public override string GetString(FormattableString text)
+            {
+                Formats.Add(text.Format);
+                return text.Format;
+            }
+        }
 
         [TestMethod]
         public void XamlPlainAttributeTextTest() => TestValidity(6, "Plain XAML text");

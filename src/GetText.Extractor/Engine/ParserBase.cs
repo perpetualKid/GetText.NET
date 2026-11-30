@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 using GetText.Extractor.Template;
@@ -10,6 +12,7 @@ using GetText.Extractor.Template;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace GetText.Extractor.Engine
 {
@@ -47,8 +50,11 @@ namespace GetText.Extractor.Engine
 
         public abstract Task Parse();
 
-        protected void GetStrings(SyntaxTree tree)
+        protected void GetStrings(SyntaxTree tree, CSharpCompilation compilation, CancellationToken cancellationToken)
         {
+            Lazy<SemanticModel> semanticModel = new Lazy<SemanticModel>(() => compilation.GetSemanticModel(tree));
+            string ExtractText(CSharpSyntaxNode node) => ExtractTextCore(node, semanticModel, cancellationToken);
+
             string pathRelative = Path.GetRelativePath(Path.GetDirectoryName(catalog.FileName), tree.FilePath);
             if (this.unixStyle)
                 pathRelative = pathRelative.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -163,7 +169,7 @@ namespace GetText.Extractor.Engine
             return SymbolDisplay.FormatLiteral(valueTextForCompiler, false);
         }
 
-        private static string ExtractText(CSharpSyntaxNode syntaxNode)
+        private string ExtractTextCore(CSharpSyntaxNode syntaxNode, Lazy<SemanticModel> semanticModel, CancellationToken cancellationToken)
         {
             StringBuilder builder = new StringBuilder();
 
@@ -179,9 +185,9 @@ namespace GetText.Extractor.Engine
                                 builder.Append(ToLiteral((item as InterpolatedStringTextSyntax)?.TextToken.ValueText));
                             else if (item.Kind() == SyntaxKind.Interpolation)
                             {
-                                InterpolationAlignmentClauseSyntax alignment = item.DescendantNodes().OfType<InterpolationAlignmentClauseSyntax>().FirstOrDefault();
-                                InterpolationFormatClauseSyntax format = item.DescendantNodes().OfType<InterpolationFormatClauseSyntax>().FirstOrDefault();
-                                builder.Append($"{{{i++}{alignment}{format}}}");
+                                var interpolation = (InterpolationSyntax)item;
+                                string alignment = GetAlignment(interpolation, semanticModel, cancellationToken);
+                                builder.Append($"{{{i++}{alignment}{interpolation.FormatClause}}}");
                             }
                             else
                                 throw new InvalidDataException(item.Kind().ToString());
@@ -191,7 +197,7 @@ namespace GetText.Extractor.Engine
                         builder.Append(ToLiteral((stringNode as LiteralExpressionSyntax).Token.Value?.ToString()));
                         break;
                     case SyntaxKind.AddExpression:
-                        builder.Append(ExtractText(stringNode));
+                        builder.Append(ExtractTextCore(stringNode, semanticModel, cancellationToken));
                         break;
                 }
             }
@@ -221,6 +227,24 @@ namespace GetText.Extractor.Engine
                     break;
             }
             return builder.ToString();
+        }
+
+        private string GetAlignment(InterpolationSyntax interpolation, Lazy<SemanticModel> semanticModel, CancellationToken cancellationToken)
+        {
+            if (interpolation.AlignmentClause is not { } alignment)
+                return null;
+
+            if (semanticModel.Value.GetOperation(interpolation, cancellationToken) is IInterpolationOperation operation
+                && operation.Alignment?.ConstantValue.Value is int width)
+                return "," + width.ToString(CultureInfo.InvariantCulture);
+
+            if (verbose)
+            {
+                var location = alignment.GetLocation().GetLineSpan();
+                Console.Error.WriteLine($"{location.Path}:{location.StartLinePosition.Line + 1}: Could not resolve interpolation alignment '{alignment.Value}'; using source text.");
+            }
+
+            return "," + string.Concat(alignment.Value.DescendantTokens().Select(token => token.Text));
         }
     }
 }
