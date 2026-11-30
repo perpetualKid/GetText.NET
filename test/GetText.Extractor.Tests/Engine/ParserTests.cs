@@ -101,6 +101,19 @@ namespace GetText.Extractor.Tests.Engine
         public void Issue44Test() => TestValidity(35, "{0}login {1} {2} - Logs in using your username and password.");
 
         [TestMethod]
+        public void InterpolatedStringAlignmentWithSpaceTest() => TestValidity(41, "Aligned {0,10} value");
+
+        [TestMethod]
+        public void InterpolatedStringAlignmentAndFormatWithSpacesTest() => TestValidity(42, "Aligned {0,-10:N2} value");
+
+        [TestMethod]
+        public void InterpolatedStringNestedAlignmentAndFormatTest()
+        {
+            TestValidity(43, "inner {0,10:N2}");
+            TestValidity(43, "Outer {0} value", 1);
+        }
+
+        [TestMethod]
         public void XamlPlainAttributeTextTest() => TestValidity(6, "Plain XAML text");
 
         [TestMethod]
