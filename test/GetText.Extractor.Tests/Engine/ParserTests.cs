@@ -113,6 +113,34 @@ namespace GetText.Extractor.Tests.Engine
             CollectionAssert.AreEquivalent(runtimeCatalog.Formats, extractedIds);
         }
 
+        [TestMethod]
+        public async Task UnresolvedAlignmentKeepsSourceExpressionInMessageId()
+        {
+            DirectoryInfo source = Directory.CreateTempSubdirectory();
+            try
+            {
+                await File.WriteAllTextAsync(Path.Combine(source.FullName, "Sample.cs"), """
+                    class Sample
+                    {
+                        void Translate(Catalog catalog, int amount)
+                        {
+                            catalog.GetString($"Amount: {amount, External.Width + 2:N2}");
+                        }
+                    }
+                    """);
+                var extracted = new CatalogTemplate(Path.Combine(source.FullName, "messages.pot"));
+                var parser = new SyntaxTreeParser(extracted, new[] { new FileInfo(source.FullName) }, false, false, new Aliases());
+
+                await parser.Parse();
+
+                Assert.AreEqual("Amount: {0,External.Width+2:N2}", extracted.entries.Values.Single().MessageId);
+            }
+            finally
+            {
+                source.Delete(recursive: true);
+            }
+        }
+
         private sealed class FormatRecordingCatalog : Catalog
         {
             public List<string> Formats { get; } = new List<string>();

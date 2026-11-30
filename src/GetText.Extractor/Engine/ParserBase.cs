@@ -185,11 +185,8 @@ namespace GetText.Extractor.Engine
                                 builder.Append(ToLiteral((item as InterpolatedStringTextSyntax)?.TextToken.ValueText));
                             else if (item.Kind() == SyntaxKind.Interpolation)
                             {
-                                // use the clauses of this interpolation only, not those of a nested interpolated string,
-                                // and drop the whitespace in the alignment as the compiler does ({x, 10} is {0,10} at runtime)
                                 InterpolationSyntax interpolation = (InterpolationSyntax)item;
-                                string alignment = interpolation.AlignmentClause == null ? null :
-                                    "," + string.Concat(interpolation.AlignmentClause.Value.DescendantTokens().Select((token) => token.Text));
+                                string alignment = GetAlignment(interpolation, semanticModel, cancellationToken);
                                 builder.Append($"{{{i++}{alignment}{interpolation.FormatClause}}}");
                             }
                             else
