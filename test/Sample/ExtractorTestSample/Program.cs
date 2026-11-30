@@ -36,6 +36,13 @@ namespace ExtractorTestSample
             Debug.Assert(LineNumberCheck() == 36, "Tested End line number");
         }
 
+        internal static void InterpolationClauses(Catalog catalog)
+        {
+            catalog.GetString($"Aligned {123456, 10} value");//Expected: line 41 : "Aligned {0,10} value"
+            catalog.GetString($"Aligned {123456 , -10:N2} value");//Expected: line 42 : "Aligned {0,-10:N2} value"
+            catalog.GetString($"Outer {catalog.GetString($"inner {123456,10:N2}")} value");//Expected: line 43 : "Outer {0} value", "inner {0,10:N2}"
+        }
+
         private static int LineNumberCheck([System.Runtime.CompilerServices.CallerLineNumber] int lineNumber = 0)
         {
             return lineNumber;

@@ -179,9 +179,12 @@ namespace GetText.Extractor.Engine
                                 builder.Append(ToLiteral((item as InterpolatedStringTextSyntax)?.TextToken.ValueText));
                             else if (item.Kind() == SyntaxKind.Interpolation)
                             {
-                                InterpolationAlignmentClauseSyntax alignment = item.DescendantNodes().OfType<InterpolationAlignmentClauseSyntax>().FirstOrDefault();
-                                InterpolationFormatClauseSyntax format = item.DescendantNodes().OfType<InterpolationFormatClauseSyntax>().FirstOrDefault();
-                                builder.Append($"{{{i++}{alignment}{format}}}");
+                                // use the clauses of this interpolation only, not those of a nested interpolated string,
+                                // and drop the whitespace in the alignment as the compiler does ({x, 10} is {0,10} at runtime)
+                                InterpolationSyntax interpolation = (InterpolationSyntax)item;
+                                string alignment = interpolation.AlignmentClause == null ? null :
+                                    "," + string.Concat(interpolation.AlignmentClause.Value.DescendantTokens().Select((token) => token.Text));
+                                builder.Append($"{{{i++}{alignment}{interpolation.FormatClause}}}");
                             }
                             else
                                 throw new InvalidDataException(item.Kind().ToString());
