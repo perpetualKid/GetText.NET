@@ -60,6 +60,65 @@ namespace GetText.Tests.Loaders
             }
         }
 
+        [Theory]
+        [InlineData("text/plain; charset=\"KOI8-R\"", "KOI8-R")]
+        [InlineData("text/plain; charset = \"KOI8-R\" ", "KOI8-R")]
+        [InlineData("text/plain; charset=ANSI_X3.4-1968", "us-ascii")]
+        [InlineData("text/plain; charset=KOI8-R", "KOI8-R")]
+        public void TestAutoEncodingCharsetValue(string contentType, string encodingName)
+        {
+            Encoding encoding = Encoding.GetEncoding(encodingName);
+            string translation = encodingName == "us-ascii" ? "test" : "тест";
+            using (var stream = new MemoryStream(BuildMoFile(encoding, "Content-Type: " + contentType + "\n", translation)))
+            {
+                var parser = new MoFileParser();
+                var parsedFile = parser.Parse(stream);
+                Assert.Equal(encoding.WebName, parsedFile.Encoding.WebName);
+                Assert.Equal(new[] { translation }, parsedFile.Translations["test"]);
+            }
+        }
+
+        private static byte[] BuildMoFile(Encoding encoding, string header, string translation)
+        {
+            byte[][] originals = { new byte[0], Encoding.ASCII.GetBytes("test") };
+            byte[][] translations = { encoding.GetBytes(header), encoding.GetBytes(translation) };
+            int count = originals.Length;
+            int stringsOffset = 28 + count * 16;
+
+            using (var stream = new MemoryStream())
+            using (var writer = new BinaryWriter(stream))
+            {
+                writer.Write(0x950412de);
+                writer.Write(0);
+                writer.Write(count);
+                writer.Write(28);
+                writer.Write(28 + count * 8);
+                writer.Write(0);
+                writer.Write(stringsOffset);
+
+                int offset = stringsOffset;
+                foreach (byte[][] table in new[] { originals, translations })
+                {
+                    foreach (byte[] value in table)
+                    {
+                        writer.Write(value.Length);
+                        writer.Write(offset);
+                        offset += value.Length + 1;
+                    }
+                }
+                foreach (byte[][] table in new[] { originals, translations })
+                {
+                    foreach (byte[] value in table)
+                    {
+                        writer.Write(value);
+                        writer.Write((byte)0);
+                    }
+                }
+                writer.Flush();
+                return stream.ToArray();
+            }
+        }
+
         private static void TestLoadedTranslation(IDictionary<string, string[]> dict)
         {
             Assert.Equal(new[] { "тест" }, dict["test"]);
