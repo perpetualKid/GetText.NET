@@ -187,7 +187,8 @@ namespace GetText.Extractor.Engine
                             {
                                 InterpolationSyntax interpolation = (InterpolationSyntax)item;
                                 string alignment = GetAlignment(interpolation, semanticModel, cancellationToken);
-                                builder.Append($"{{{i++}{alignment}{interpolation.FormatClause}}}");
+                                string format = interpolation.FormatClause is { } formatClause ? ":" + ToLiteral(formatClause.FormatStringToken.ValueText) : null;
+                                builder.Append($"{{{i++}{alignment}{format}}}");
                             }
                             else
                                 throw new InvalidDataException(item.Kind().ToString());

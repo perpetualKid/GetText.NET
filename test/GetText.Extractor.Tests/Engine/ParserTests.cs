@@ -141,6 +141,43 @@ namespace GetText.Extractor.Tests.Engine
             }
         }
 
+        [TestMethod]
+        public async Task FormatClauseIsEscapedLikeTheTextInMessageId()
+        {
+            DirectoryInfo source = Directory.CreateTempSubdirectory();
+            try
+            {
+                await File.WriteAllTextAsync(Path.Combine(source.FullName, "Sample.cs"), """"
+                    class Sample
+                    {
+                        void Translate(Catalog catalog, System.TimeSpan time)
+                        {
+                            catalog.GetString($"Regular {time:hh\\:mm}");
+                            catalog.GetString($@"Verbatim {time:hh\:mm}");
+                            catalog.GetString($"""Raw {time:hh\:mm}""");
+                            catalog.GetString($"Unicode escape {time:hh\u003Amm}");
+                        }
+                    }
+                    """");
+                var extracted = new CatalogTemplate(Path.Combine(source.FullName, "messages.pot"));
+                var parser = new SyntaxTreeParser(extracted, new[] { new FileInfo(source.FullName) }, false, false, new Aliases());
+
+                await parser.Parse();
+
+                CollectionAssert.AreEquivalent(new[]
+                {
+                    @"Regular {0:hh\\:mm}",
+                    @"Verbatim {0:hh\\:mm}",
+                    @"Raw {0:hh\\:mm}",
+                    @"Unicode escape {0:hh:mm}",
+                }, extracted.entries.Values.Select(entry => entry.MessageId).ToArray());
+            }
+            finally
+            {
+                source.Delete(recursive: true);
+            }
+        }
+
         private sealed class FormatRecordingCatalog : Catalog
         {
             public List<string> Formats { get; } = new List<string>();
