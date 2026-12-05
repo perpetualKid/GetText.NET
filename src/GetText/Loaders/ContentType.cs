@@ -6,7 +6,7 @@ namespace GetText.Loaders
 {
     internal class ContentType
     {
-        private static readonly Regex regex = new Regex(@"^(?<type>\w+)\/(?<subType>\w+)(?:\s*;\s*(?<paramName>\w+)\s*=\s*(?:""(?<paramValue>[^""]*)""|(?<paramValue>[^\s;""]+)))*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex regex = new Regex(@"^(?<type>\w+)\/(?<subType>\w+)(?:\s*;\s*(?<paramName>\w+)\s*=\s*(?:""(?<paramValue>[^""]*)""|(?<paramValue>[^\s()<>@,;:\\""/\[\]?=]+)))*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         public ContentType(string contentType)
         {

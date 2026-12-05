@@ -65,6 +65,7 @@ namespace GetText.Tests.Loaders
         [InlineData("text/plain; charset = \"KOI8-R\" ", "KOI8-R")]
         [InlineData("text/plain; charset=ANSI_X3.4-1968", "us-ascii")]
         [InlineData("text/plain; charset=KOI8-R", "KOI8-R")]
+        [InlineData("text/plain; charset=KOI8-R(comment)", "KOI8-R")]
         public void TestAutoEncodingCharsetValue(string contentType, string encodingName)
         {
             Encoding encoding = Encoding.GetEncoding(encodingName);
