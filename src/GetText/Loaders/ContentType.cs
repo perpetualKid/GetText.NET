@@ -6,7 +6,7 @@ namespace GetText.Loaders
 {
     internal class ContentType
     {
-        private static readonly Regex regex = new Regex(@"^(?<type>\w+)\/(?<subType>\w+)(?:\s*;\s*(?<paramName>\w+)\s*=\s*(?<paramValue>(?:[0-9\w_-]+)|(?:"".+ "")))*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex regex = new Regex(@"^(?<type>\w+)\/(?<subType>\w+)(?:\s*;\s*(?<paramName>\w+)\s*=\s*(?:""(?<paramValue>[^""]*)""|(?<paramValue>[^\s()<>@,;:\\""/\[\]?=]+)))*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         public ContentType(string contentType)
         {
@@ -26,7 +26,7 @@ namespace GetText.Loaders
         public string Source { get; private set; }
         public string Type { get; private set; }
         public string SubType { get; private set; }
-        public string MediaType => Type + "/" + MediaType;
+        public string MediaType => Type + "/" + SubType;
 
         public string CharSet => GetParameter("charset");
 
