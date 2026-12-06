@@ -223,7 +223,7 @@ namespace GetText.Plural
                     return new PluralRule(4, number => (number == 1) ? 0 : (((number == 0) || ((number % 100 > 1) && (number % 100 < 11))) ? 1 : (((number % 100 > 10) && (number % 100 < 20)) ? 2 : 3)));
 
                 case "mk":
-                    return new PluralRule(2, number => ((number % 10 == 1) && (number != 11)) ? 0 : 1);
+                    return new PluralRule(2, number => ((number % 10 == 1) && (number % 100 != 11)) ? 0 : 1);
 
                 case "cy":
                     return new PluralRule(6, number => (number == 0) ? 0 : ((number == 1) ? 1 : ((number == 2) ? 2 : ((number == 3) ? 3 : ((number == 6) ? 4 : 5)))));

@@ -104,6 +104,19 @@ namespace GetText.Tests.Plural
 							{111, 1},
 							{1001, 0},
 						}},
+					{"mk-MK", new Dictionary<long, int>()
+						{
+							{0, 1},
+							{1, 0},
+							{2, 1},
+							{11, 1},
+							{21, 0},
+							{101, 0},
+							{111, 1},
+							{211, 1},
+							{1011, 1},
+							{1021, 0},
+						}},
 					{"shi", new Dictionary<long, int>()
 						{
 							{0, 0},
