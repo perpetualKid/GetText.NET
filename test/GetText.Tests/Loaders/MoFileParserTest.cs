@@ -79,6 +79,25 @@ namespace GetText.Tests.Loaders
             }
         }
 
+        [Fact]
+        public void TestDuplicateHeaderNames()
+        {
+            string header = "Content-Type: text/plain; charset=UTF-8\n" +
+                "Language: ru\n" +
+                "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n" +
+                "language: de\n" +
+                "X-Generator: Poedit 3.4\n" +
+                "X-Generator: Weblate 5.0\n";
+            using (var stream = new MemoryStream(BuildMoFile(Encoding.UTF8, header, "тест")))
+            {
+                var parser = new MoFileParser();
+                var parsedFile = parser.Parse(stream);
+                Assert.Equal("ru", parsedFile.Headers["Language"]);
+                Assert.Equal("Poedit 3.4", parsedFile.Headers["X-Generator"]);
+                Assert.Equal(new[] { "тест" }, parsedFile.Translations["test"]);
+            }
+        }
+
         private static byte[] BuildMoFile(Encoding encoding, string header, string translation)
         {
             byte[][] originals = { new byte[0], Encoding.ASCII.GetBytes("test") };
