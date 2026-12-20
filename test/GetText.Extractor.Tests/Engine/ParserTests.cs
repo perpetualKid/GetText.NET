@@ -178,6 +178,45 @@ namespace GetText.Extractor.Tests.Engine
             }
         }
 
+        [TestMethod]
+        public async Task ControlCharactersAreWrittenAsPoEscapes()
+        {
+            DirectoryInfo source = Directory.CreateTempSubdirectory();
+            try
+            {
+                await File.WriteAllTextAsync(Path.Combine(source.FullName, "Sample.cs"), """"
+                    class Sample
+                    {
+                        void Translate(Catalog catalog)
+                        {
+                            catalog.GetString("\u001b[1mBold\u001b[0m");
+                            catalog.GetString("Delete\u007f");
+                            catalog.GetString("Line\u2028separator");
+                            catalog.GetString("Next\u0085line");
+                            catalog.GetString(@"Escaped \u0041");
+                        }
+                    }
+                    """");
+                var extracted = new CatalogTemplate(Path.Combine(source.FullName, "messages.pot"));
+                var parser = new SyntaxTreeParser(extracted, new[] { new FileInfo(source.FullName) }, false, false, new Aliases());
+
+                await parser.Parse();
+
+                CollectionAssert.AreEquivalent(new[]
+                {
+                    @"\033[1mBold\033[0m",
+                    @"Delete\177",
+                    "Line\u2028separator",
+                    "Next\u0085line",
+                    @"Escaped \\u0041",
+                }, extracted.entries.Values.Select(entry => entry.MessageId).ToArray());
+            }
+            finally
+            {
+                source.Delete(recursive: true);
+            }
+        }
+
         private sealed class FormatRecordingCatalog : Catalog
         {
             public List<string> Formats { get; } = new List<string>();

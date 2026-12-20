@@ -166,7 +166,36 @@ namespace GetText.Extractor.Engine
 
         protected static string ToLiteral(string valueTextForCompiler)
         {
-            return SymbolDisplay.FormatLiteral(valueTextForCompiler, false);
+            string literal = SymbolDisplay.FormatLiteral(valueTextForCompiler, false);
+            if (!literal.Contains("\\u", StringComparison.Ordinal))
+                return literal;
+
+            // FormatLiteral writes other control characters and line separators as \uXXXX, which is not a PO escape.
+            // Write ASCII control characters as octal escapes and keep the other characters as they are.
+            StringBuilder builder = new StringBuilder(literal.Length);
+            for (int i = 0; i < literal.Length; i++)
+            {
+                if (literal[i] != '\\' || i + 1 == literal.Length)
+                {
+                    builder.Append(literal[i]);
+                    continue;
+                }
+                if (literal[i + 1] == 'u' && i + 6 <= literal.Length &&
+                    ushort.TryParse(literal.AsSpan(i + 2, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ushort code))
+                {
+                    if (code < 0x80)
+                        builder.Append('\\').Append(Convert.ToString(code, 8).PadLeft(3, '0'));
+                    else
+                        builder.Append((char)code);
+                    i += 5;
+                }
+                else
+                {
+                    builder.Append(literal, i, 2);
+                    i++;
+                }
+            }
+            return builder.ToString();
         }
 
         private string ExtractTextCore(CSharpSyntaxNode syntaxNode, Lazy<SemanticModel> semanticModel, CancellationToken cancellationToken)
